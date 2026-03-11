@@ -4,17 +4,12 @@ import "gorm.io/gorm"
 
 type Environment struct {
 	gorm.Model
-	Name      string `gorm:"not null" json:"name"` // "dev", "staging", "prod"
-	ProjectID uint   `json:"project_id"`
-
-	// Configuración de Subdominio
+	Name            string `gorm:"not null" json:"name"`
+	ProjectID       uint   `json:"project_id"`
+	NetworkID       string `json:"network_id"` // ID de la red en Docker
 	AutoSubdomain   bool   `gorm:"default:true" json:"auto_subdomain"`
-	SubdomainPrefix string `json:"subdomain_prefix"` // Por defecto igual al Name
-
-	// Variables de Entorno del Sistema (Guardadas como JSON o tabla aparte)
-	Variables []EnvVar `gorm:"foreignKey:EnvironmentID" json:"variables"`
-
-	// Apps []App `gorm:"foreignKey:EnvironmentID" json:"apps"`
+	SubdomainPrefix string `json:"subdomain_prefix"`
+	Variables       []EnvVar `gorm:"foreignKey:EnvironmentID" json:"variables"`
 }
 
 type EnvVar struct {

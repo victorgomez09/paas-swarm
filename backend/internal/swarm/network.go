@@ -56,3 +56,26 @@ func (s *SwarmManager) CreateProjectNetwork(projectID uint) (string, error) {
 
 	return res.ID, nil
 }
+
+func (s *SwarmManager) CreateEnvironmentNetwork(projectID uint, envName string) (string, error) {
+	ctx := context.Background()
+	// Ejemplo: paas-net-15-dev
+	netName := fmt.Sprintf("paas-net-%d-%s", projectID, envName)
+
+	opts := network.CreateOptions{
+		Driver:     "overlay",
+		Attachable: true,
+		Labels: map[string]string{
+			"paas.project.id": fmt.Sprintf("%d", projectID),
+			"paas.env.name":    envName,
+			"paas.managed":     "true",
+		},
+	}
+
+	res, err := s.Cli.NetworkCreate(ctx, netName, opts)
+	if err != nil {
+		return "", err
+	}
+
+	return res.ID, nil
+}

@@ -40,5 +40,13 @@ func main() {
 	projects.Get("/environments", handlers.ListEnvironments)
 	projects.Post("/environments/:envId/vars", handlers.AddEnvVar)
 
+	infra := api.Group("/infra")
+	infra.Post("/registry/deploy", handlers.DeployInternalRegistry)
+
+	applications := api.Group("/applications")
+	applications.Post("/:envId/apps", handlers.CreateApp)
+	applications.Post("/apps/:id/deploy", handlers.TriggerDeploy)
+	applications.Get("/apps/:id", handlers.GetAppStatus)
+
 	app.Listen(":3000")
 }
