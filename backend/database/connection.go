@@ -26,6 +26,6 @@ func Connect() {
 	}
 
 	DB = connection
-	DB.AutoMigrate(&models.User{}, &models.Event{}, &models.Application{}, &models.Deployment{},
-		&models.EnvVar{}, &models.Environment{}, &models.Project{}, &models.ProjectMember{})
+	DB.AutoMigrate(&models.User{}, &models.Event{}, &models.Project{}, &models.ProjectMember{},
+		&models.Application{}, &models.Deployment{}, &models.Environment{}, &models.EnvVar{})
 }

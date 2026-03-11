@@ -19,13 +19,16 @@ func (s *SwarmManager) DeployTraefik() error {
 		},
 		TaskTemplate: swarm.TaskSpec{
 			ContainerSpec: &swarm.ContainerSpec{
-				Image: "traefik:v2.10",
+				Image: "traefik:v3.0",
 				Args: []string{
-					"--api.insecure=true", // DASHBOARD
-					"--providers.docker",
-					"--providers.docker.swarmMode=true",
-					"--providers.docker.exposedbydefault=false",
+					"--api.insecure=true",
+					"--api.dashboard=true",
+					// NUEVOS COMANDOS PARA V3
+					"--providers.swarm.endpoint=unix:///var/run/docker.sock",
+					"--providers.swarm.exposedByDefault=false",
+					// ENTRYPOINTS
 					"--entrypoints.web.address=:80",
+					"--entrypoints.traefik.address=:8080",
 				},
 				Mounts: []mount.Mount{
 					{
@@ -47,12 +50,17 @@ func (s *SwarmManager) DeployTraefik() error {
 			Global: &swarm.GlobalService{}, // Se ejecuta en todos los nodos
 		},
 		EndpointSpec: &swarm.EndpointSpec{
+			Mode: swarm.ResolutionModeVIP,
 			Ports: []swarm.PortConfig{
 				{
 					Protocol:      swarm.PortConfigProtocolTCP,
 					TargetPort:    80,
-					PublishedPort: 80,
-					PublishMode:   swarm.PortConfigPublishModeIngress, // Activa el Routing Mesh
+					PublishedPort: 80, // Tráfico de las apps
+				},
+				{
+					Protocol:      swarm.PortConfigProtocolTCP,
+					TargetPort:    8080,
+					PublishedPort: 8080, // ACCESO AL DASHBOARD
 				},
 			},
 		},

@@ -12,21 +12,43 @@ import (
 	"github.com/victorgomez09/paas-swarm/internal/builder"
 	"github.com/victorgomez09/paas-swarm/internal/models"
 	"github.com/victorgomez09/paas-swarm/internal/swarm"
+	"github.com/victorgomez09/paas-swarm/internal/utils"
 	"gorm.io/gorm"
 )
+
+func GetAppsByEnvironment(c *fiber.Ctx) error {
+	envID := c.Params("envId")
+	var apps []models.Application
+
+	result := database.DB.Where("environment_id = ?", envID).
+		Preload("Deployments", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at DESC").Limit(1)
+		}).
+		Find(&apps)
+
+	if result.Error != nil {
+		return c.Status(500).JSON(fiber.Map{
+			"error": "Error al recuperar las aplicaciones del entorno",
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"environment_id": envID,
+		"count":          len(apps),
+		"apps":           apps,
+	})
+}
 
 func GetAppStatus(c *fiber.Ctx) error {
 	appID := c.Params("id")
 	var app models.Application
 
-	// 1. Obtener datos de la DB con sus últimos 5 despliegues
 	if err := database.DB.Preload("Deployments", func(db *gorm.DB) *gorm.DB {
 		return db.Order("created_at DESC").Limit(5)
 	}).First(&app, appID).Error; err != nil {
 		return c.Status(404).JSON(fiber.Map{"error": "App no encontrada"})
 	}
 
-	// 2. Consultar a Docker Swarm el estado real si tiene ServiceID
 	realTimeStatus := "offline"
 	replicasRunning := 0
 
@@ -63,6 +85,7 @@ func CreateApp(c *fiber.Ctx) error {
 		GitBranch string `json:"git_branch"`
 		BuildPath string `json:"build_path"`
 		EnvID     uint   `json:"environment_id"`
+		ProjectID uint   `json:"project_id"`
 	}
 
 	if err := c.BodyParser(&input); err != nil {
@@ -80,11 +103,12 @@ func CreateApp(c *fiber.Ctx) error {
 
 	app := models.Application{
 		Name:          input.Name,
-		AppName:       fmt.Sprintf("paas-%d-%s", input.EnvID, input.Name),
+		AppName:       utils.SanitizeName(fmt.Sprintf("paas-%d-%s", input.EnvID, input.Name)),
 		GitRepo:       input.GitRepo,
 		GitBranch:     branch,
 		BuildPath:     path,
 		EnvironmentID: input.EnvID,
+		ProjectID:     input.ProjectID,
 		Status:        "idle",
 	}
 
@@ -137,4 +161,58 @@ func ScaleApp(c *fiber.Ctx) error {
 	database.DB.Model(&app).Update("replicas", req.Replicas)
 
 	return c.JSON(fiber.Map{"message": "Escalando aplicación...", "replicas": req.Replicas})
+}
+
+func UpdateApp(c *fiber.Ctx) error {
+	id := c.Params("id")
+	var app models.Application
+
+	if err := database.DB.First(&app, id).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"error": "Aplicación no encontrada"})
+	}
+
+	type UpdateInput struct {
+		Name      string `json:"name"`
+		GitRepo   string `json:"git_repo"`
+		GitBranch string `json:"git_branch"`
+		BuildPath string `json:"build_path"`
+		AppPort   int    `json:"app_port"`
+		Domain    string `json:"domain"`
+	}
+	var input UpdateInput
+	if err := c.BodyParser(&input); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Cuerpo de petición inválido"})
+	}
+
+	if input.Name != "" {
+		app.Name = input.Name
+		// app.AppName = utils.SanitizeForDNS(input.Name) // Si cambia el nombre, cambia el DNS
+	}
+	if input.GitRepo != "" {
+		app.GitRepo = input.GitRepo
+	}
+	if input.GitBranch != "" {
+		app.GitBranch = input.GitBranch
+	}
+	if input.BuildPath != "" {
+		app.BuildPath = input.BuildPath
+	}
+	if input.AppPort != 0 {
+		app.AppPort = input.AppPort
+	}
+	if input.Domain != "" {
+		app.Domain = input.Domain
+	}
+
+	// 4. Guardar en Base de Datos
+	if err := database.DB.Save(&app).Error; err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	// go swarm.UpdateSwarmService(app)
+
+	return c.JSON(fiber.Map{
+		"message": "Aplicación actualizada correctamente",
+		"app":     app,
+	})
 }

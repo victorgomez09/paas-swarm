@@ -46,9 +46,11 @@ func main() {
 	infra.Post("/registry/deploy", handlers.DeployInternalRegistry)
 
 	applications := api.Group("/applications")
-	applications.Post("/:envId/apps", handlers.CreateApp)
-	applications.Post("/apps/:id/deploy", handlers.TriggerDeploy)
-	applications.Get("/apps/:id", handlers.GetAppStatus)
+	applications.Get("/:envId", handlers.GetAppsByEnvironment)
+	applications.Post("/:envId", handlers.CreateApp)
+	applications.Post("/:id/deploy", handlers.TriggerDeploy)
+	applications.Get("/:id/status", handlers.GetAppStatus)
+	applications.Put("/:id", handlers.UpdateApp)
 
 	app.Listen(":3000")
 }

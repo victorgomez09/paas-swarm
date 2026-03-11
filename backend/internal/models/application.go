@@ -15,6 +15,8 @@ type Application struct {
 	GitRepo     string `json:"git_repo"`
 	GitBranch   string `json:"git_branch"`
 	BuildPath   string `json:"build_path"`
+	AppPort     int    `json:"app_port"`
+	Domain      string `json:"domain"`
 
 	// Recursos (Límites)
 	MemoryLimit       string  `json:"memory_limit"`
@@ -33,8 +35,11 @@ type Application struct {
 	ServiceID string `json:"service_id"`
 
 	// Relaciones (Nuestra estructura)
-	EnvironmentID uint `json:"environment_id"`
-	ProjectID     uint `json:"project_id"`
+	EnvironmentID uint         `json:"environment_id"`
+	ProjectID     uint         `json:"project_id"`
+	Environment   Environment  `json:"environment" gorm:"foreignKey:EnvironmentID"`
+	Project       Project      `json:"project" gorm:"foreignKey:ProjectID"`
+	Deployments   []Deployment `json:"deployments" gorm:"foreignKey:AppID"`
 
 	// Swarm Specific (Guardado como JSON en la DB)
 	HealthCheck datatypes.JSON `gorm:"type:jsonb"`

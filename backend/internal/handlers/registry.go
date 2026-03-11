@@ -16,8 +16,27 @@ import (
 func DeployInternalRegistry(c *fiber.Ctx) error {
 	sm, err := swarm.NewSwarmManager()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Docker connection failed"})
+		return c.Status(500).JSON(fiber.Map{"error": "Error conectando a Swarm"})
 	}
+
+	ctx := context.Background()
+	serviceName := "paas-internal-registry"
+
+	services, _ := sm.Cli.ServiceList(ctx, swarm_types.ServiceListOptions{})
+	for _, s := range services {
+		if s.Spec.Name == serviceName {
+			return c.Status(400).JSON(fiber.Map{"message": "El Registry ya está desplegado"})
+		}
+	}
+
+	path := "/tmp/paas/registry_data"
+	if err := os.MkdirAll(path, 0777); err != nil {
+		fmt.Println(err)
+		return c.Status(500).JSON(fiber.Map{
+			"error": "No se pudo crear el directorio: " + err.Error(),
+		})
+	}
+	os.Chmod(path, 0777)
 
 	registryDomain := os.Getenv("REGISTRY_DOMAIN")
 	authUser := os.Getenv("REGISTRY_USER")
@@ -57,7 +76,7 @@ func DeployInternalRegistry(c *fiber.Ctx) error {
 				Mounts: []mount.Mount{
 					{
 						Type:   mount.TypeBind,
-						Source: "/var/lib/paas/registry_data",
+						Source: path,
 						Target: "/var/lib/registry",
 					},
 				},
@@ -75,7 +94,6 @@ func DeployInternalRegistry(c *fiber.Ctx) error {
 		},
 	}
 
-	ctx := context.Background()
 	response, err := sm.Cli.ServiceCreate(ctx, serviceSpec, types.ServiceCreateOptions{})
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})

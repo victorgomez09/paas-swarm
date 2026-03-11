@@ -10,6 +10,7 @@ import (
 
 	"github.com/victorgomez09/paas-swarm/internal/models"
 	"github.com/victorgomez09/paas-swarm/internal/swarm"
+	"github.com/victorgomez09/paas-swarm/internal/utils"
 	"gorm.io/gorm"
 )
 
@@ -37,7 +38,8 @@ func BuildAndDeploy(db *gorm.DB, app models.Application, sourcePath string, regi
 	fullSourcePath := filepath.Join(tmpDir, app.BuildPath)
 
 	// 2. Definir el Tag de la imagen (Ej: registry.tu-paas.com/paas-1-mi-app:latest)
-	imageTag := fmt.Sprintf("%s/%s:latest", registryUrl, app.AppName)
+	cleanAppName := utils.SanitizeName(app.AppName)
+	imageTag := fmt.Sprintf("%s/%s:latest", registryUrl, cleanAppName)
 
 	// 3. EJECUTAR NIXPACKS BUILD
 	log.Printf("[BUILDER] Ejecutando Nixpacks en path: %s", fullSourcePath)
