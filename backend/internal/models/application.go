@@ -10,8 +10,11 @@ type Application struct {
 	Name    string `gorm:"not null" json:"name"`
 	AppName string `gorm:"uniqueIndex" json:"app_name"`
 
-	SourceType  string `gorm:"default:'docker'"`
+	SourceType  string `gorm:"default:'git'"`
 	DockerImage string `json:"docker_image"`
+	GitRepo     string `json:"git_repo"`
+	GitBranch   string `json:"git_branch"`
+	BuildPath   string `json:"build_path"`
 
 	// Recursos (Límites)
 	MemoryLimit       string  `json:"memory_limit"`

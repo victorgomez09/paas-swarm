@@ -5,15 +5,16 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/victorgomez09/paas-swarm/database"
+	"github.com/victorgomez09/paas-swarm/internal/auth"
 	"github.com/victorgomez09/paas-swarm/internal/models"
 	"github.com/victorgomez09/paas-swarm/internal/swarm"
 )
 
 func ListMyProjects(c *fiber.Ctx) error {
-	userID := c.Locals("user_id").(uint)
+	userID, err := auth.GetTokenUser(c)
 	var user models.User
 
-	err := database.DB.Preload("Projects").Preload("Shared").First(&user, userID).Error
+	err = database.DB.Preload("Projects").Preload("Shared").First(&user, userID).Error
 	if err != nil {
 		return c.Status(404).JSON(fiber.Map{"error": "Usuario no encontrado"})
 	}
@@ -27,7 +28,7 @@ func ListMyProjects(c *fiber.Ctx) error {
 }
 
 func CreateProject(c *fiber.Ctx) error {
-	userID := c.Locals("user_id").(uint)
+	userID, err := auth.GetTokenUser(c)
 
 	var req struct {
 		Name string `json:"name"`
@@ -81,7 +82,7 @@ func AddMemberToProject(c *fiber.Ctx) error {
 func RemoveMemberFromProject(c *fiber.Ctx) error {
 	projectID, _ := c.ParamsInt("id")
 	userIDToRemove, _ := c.ParamsInt("userId")
-	currentUserID := c.Locals("user_id").(uint)
+	currentUserID, _ := auth.GetTokenUser(c)
 
 	// 1. Validar permisos: ¿Puede el usuario actual quitar a otros?
 	var project models.Project

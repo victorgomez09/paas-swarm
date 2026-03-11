@@ -5,6 +5,8 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"time"
 
 	"github.com/victorgomez09/paas-swarm/internal/models"
 	"github.com/victorgomez09/paas-swarm/internal/swarm"
@@ -13,6 +15,10 @@ import (
 
 // BuildAndDeploy es el proceso asíncrono principal
 func BuildAndDeploy(db *gorm.DB, app models.Application, sourcePath string, registryUrl string) {
+	tmpDir := fmt.Sprintf("/tmp/builds/%s-%d", app.AppName, time.Now().Unix())
+	os.MkdirAll(tmpDir, 0755)
+	defer os.RemoveAll(tmpDir)
+
 	// 1. Actualizar estado inicial
 	db.Model(&app).Update("status", "building")
 	deployment := models.Deployment{
@@ -22,12 +28,20 @@ func BuildAndDeploy(db *gorm.DB, app models.Application, sourcePath string, regi
 	db.Create(&deployment)
 	db.Model(&app).Update("status", "building")
 
+	log.Printf("[BUILDER] Clonando rama %s de %s", app.GitBranch, app.GitRepo)
+	cloneCmd := exec.Command("git", "clone", "--branch", app.GitBranch, "--depth", "1", app.GitRepo, tmpDir)
+	if _, err := cloneCmd.CombinedOutput(); err != nil {
+		db.Model(&app).Update("status", "clone_failed")
+		return
+	}
+	fullSourcePath := filepath.Join(tmpDir, app.BuildPath)
+
 	// 2. Definir el Tag de la imagen (Ej: registry.tu-paas.com/paas-1-mi-app:latest)
 	imageTag := fmt.Sprintf("%s/%s:latest", registryUrl, app.AppName)
 
 	// 3. EJECUTAR NIXPACKS BUILD
-	log.Printf("[BUILDER] Ejecutando Nixpacks para: %s", app.Name)
-	buildCmd := exec.Command("nixpacks", "build", sourcePath, "--name", imageTag)
+	log.Printf("[BUILDER] Ejecutando Nixpacks en path: %s", fullSourcePath)
+	buildCmd := exec.Command("nixpacks", "build", fullSourcePath, "--name", imageTag)
 	out, err := buildCmd.CombinedOutput()
 	buildLogs := string(out)
 	if err != nil {

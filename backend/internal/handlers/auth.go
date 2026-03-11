@@ -43,7 +43,6 @@ func Login(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"message": "Contraseña incorrecta"})
 	}
 
-	// Crear el Claim del JWT
 	claims := jwt.MapClaims{
 		"user_id": user.ID,
 		"exp":     time.Now().Add(time.Hour * 72).Unix(),

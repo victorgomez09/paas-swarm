@@ -5,6 +5,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/victorgomez09/paas-swarm/database"
 	"github.com/victorgomez09/paas-swarm/internal/handlers"
+	"github.com/victorgomez09/paas-swarm/middleware"
 )
 
 func main() {
@@ -17,14 +18,15 @@ func main() {
 	app.Post("/api/register", handlers.Register)
 	app.Post("/api/login", handlers.Login)
 
-	// api := app.Group("/api/v1", middleware.Protected())
-	api := app.Group("/api/v1/swarm")
-	api.Get("/status", handlers.StatusSwarm)
-	api.Get("/cluster/health", handlers.GetClusterHealth)
-	api.Get("/join-info", handlers.GetJoinInstructions)
-	api.Get("/init-proxy", handlers.InitRoutingMesh)
+	api := app.Group("/api/v1", middleware.Protected())
 
-	nodes := api.Group("/api/v1/nodes")
+	swarm := api.Group("/swarm")
+	swarm.Get("/status", handlers.StatusSwarm)
+	swarm.Get("/cluster/health", handlers.GetClusterHealth)
+	swarm.Get("/join-info", handlers.GetJoinInstructions)
+	swarm.Get("/init-proxy", handlers.InitRoutingMesh)
+
+	nodes := api.Group("/nodes")
 	nodes.Get("/", handlers.ListNodes)
 	nodes.Post("/:id/role", handlers.HandleNodeRole)
 	nodes.Post("/:id/availability", handlers.HandleNodeAvailability)
@@ -36,8 +38,8 @@ func main() {
 	projects.Get("/", handlers.ListMyProjects)
 	projects.Post("/:id/members", handlers.AddMemberToProject)
 	projects.Delete("/:id/members/:userId", handlers.RemoveMemberFromProject)
-	projects.Post("/environments", handlers.CreateEnvironment)
-	projects.Get("/environments", handlers.ListEnvironments)
+	projects.Post("/:projectId/environments", handlers.CreateEnvironment)
+	projects.Get("/:projectId/environments", handlers.ListEnvironments)
 	projects.Post("/environments/:envId/vars", handlers.AddEnvVar)
 
 	infra := api.Group("/infra")

@@ -57,25 +57,39 @@ func GetAppStatus(c *fiber.Ctx) error {
 }
 
 func CreateApp(c *fiber.Ctx) error {
-	envID, _ := c.ParamsInt("envId")
-
-	var env models.Environment
-	if err := database.DB.First(&env, envID).Error; err != nil {
-		return c.Status(404).JSON(fiber.Map{"error": "Entorno no encontrado"})
+	var input struct {
+		Name      string `json:"name"`
+		GitRepo   string `json:"git_repo"`
+		GitBranch string `json:"git_branch"`
+		BuildPath string `json:"build_path"`
+		EnvID     uint   `json:"environment_id"`
 	}
 
-	var app models.Application
-	if err := c.BodyParser(&app); err != nil {
-		return c.Status(400).JSON(fiber.Map{"error": "Cuerpo de petición inválido"})
+	if err := c.BodyParser(&input); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid input"})
 	}
 
-	app.EnvironmentID = env.ID
-	app.ProjectID = env.ProjectID
-	app.AppName = fmt.Sprintf("paas-%d-%s", env.ID, app.Name)
-	app.Status = "idle"
+	branch := input.GitBranch
+	if branch == "" {
+		branch = "main"
+	}
+	path := input.BuildPath
+	if path == "" {
+		path = "."
+	}
+
+	app := models.Application{
+		Name:          input.Name,
+		AppName:       fmt.Sprintf("paas-%d-%s", input.EnvID, input.Name),
+		GitRepo:       input.GitRepo,
+		GitBranch:     branch,
+		BuildPath:     path,
+		EnvironmentID: input.EnvID,
+		Status:        "idle",
+	}
 
 	if err := database.DB.Create(&app).Error; err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": "Error al guardar la aplicación"})
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 
 	return c.Status(201).JSON(app)
